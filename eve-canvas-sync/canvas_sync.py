@@ -128,7 +128,7 @@ class UIHandler(BaseHTTPRequestHandler):
         rows = []
         for n in STATE["nodes"]:
             bc = "#22c55e" if n["state"] == "RUNNING" else "#64748b"
-            ifs = "<br>".join(f"{tag('span', '[' + html.escape(i['status']) + ']', f'style=\"color:{\"#4ade80\" if \"UP\" in i[\"status\"] else \"#f87171\"}\"')} {tag('b', html.escape(i['if']))}: {html.escape(i['ip'])}" for i in n["interfaces"]) or "—"
+            ifs = "<br>".join(tag("span", "[" + html.escape(i["status"]) + "]", "style=color:" + ("#4ade80" if "UP" in i["status"] else "#f87171")) + " " + tag("b", html.escape(i["if"])) + ": " + html.escape(i["ip"]) for i in n["interfaces"]) or "—"
             rows.append(tag("tr", tag("td", html.escape(n["canvas_name"])) + tag("td", tag("b", html.escape(n["hostname"]))) + tag("td", html.escape(n["template"])) + tag("td", str(n["port"])) + tag("td", tag("span", n["state"], f"style='color:{bc};font-weight:bold'")) + tag("td", ifs)))
         css = "body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:8px;overflow:hidden}th,td{padding:11px 14px;text-align:left;border-bottom:1px solid #334155;vertical-align:top}th{background:#020617;color:#38bdf8}.btn{background:#0284c7;color:#fff;padding:8px 13px;border-radius:6px;text-decoration:none;font-weight:600;margin-left:6px}select{padding:7px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569}"
         ql = quote(selected)
