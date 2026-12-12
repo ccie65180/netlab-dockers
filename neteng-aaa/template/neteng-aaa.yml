@@ -1,0 +1,16 @@
+# Adapted from EVE-NG Docker template (Copyright (c) 2025, Alain Degreffe, BSD-3-Clause)
+---
+type: docker
+config_script: config_docker.py
+config_apply: exec_always
+name: NetEng-AAA
+description: TACACS+ and FreeRADIUS AAA Server
+device_family: server
+cpulimit: 1
+icon: Server-2D-AAA-S.svg
+cpu: 1
+ram: 512
+ethernet: 2
+eth_format: eth{0}
+console: telnet
+dock_args: --device /dev/fuse --cap-add=SYS_ADMIN --cap-add=NET_ADMIN -it --net=none --shm-size 256M

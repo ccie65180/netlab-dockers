@@ -1,0 +1,7 @@
+admin   Cleartext-Password := "admin123"
+        Service-Type = Administrative-User,
+        Cisco-AVPair = "shell:priv-lvl=15"
+
+operator Cleartext-Password := "oper123"
+        Service-Type = NAS-Prompt-User,
+        Cisco-AVPair = "shell:priv-lvl=1"
