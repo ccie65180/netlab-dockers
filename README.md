@@ -6,6 +6,7 @@ Custom Docker recipes and EVE-NG Pro templates for network engineering labs.
 - **NetEng-Toolbox:** Diagnostics, packet tools, and automation CLI ([`./neteng-toolbox`](./neteng-toolbox))
 - **NetEng-AAA:** Pre-configured TACACS+ and FreeRADIUS server ([`./neteng-aaa`](./neteng-aaa))
 - **Scapy-Traffic-Gen:** Python/Scapy packet crafter and traffic generator ([`./scapy-traffic-gen`](./scapy-traffic-gen))
+- **NetEng-WAN-Emulator:** Inline L2/MPLS WAN & chaos impairment bridge with CLI + REST API ([`./neteng-wan-emulator`](./neteng-wan-emulator))
 
 ## Licensing
 Recipes and scripts are under the MIT License; base images follow upstream licenses.

@@ -1,0 +1,15 @@
+---
+type: docker
+config_script: config_docker.py
+config_apply: exec_always
+name: NetEng-WAN-Emulator
+description: Inline L2/MPLS WAN & Chaos Impairment Bridge (CLI + REST API)
+device_family: appliance
+cpulimit: 1
+icon: Cloud-2D-WAN-S.svg
+cpu: 1
+ram: 512
+ethernet: 5
+eth_format: eth{0}
+console: telnet
+dock_args: --device /dev/fuse --cap-add=SYS_ADMIN --cap-add=NET_ADMIN -it --net=none --shm-size 256M
