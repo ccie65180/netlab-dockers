@@ -14,9 +14,9 @@ import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-EVE_URL = os.getenv("EVE_URL", "https://172.17.0.1").rstrip("/")
-EVE_USER = os.getenv("EVE_USER", "admin")
-EVE_PASS = os.getenv("EVE_PASS", "eve")
+EVE_URL = os.getenv("EVE_URL", "https://10.0.0.101").rstrip("/")
+EVE_USER = os.getenv("EVE_USER", "canvas")
+EVE_PASS = os.getenv("EVE_PASS", "canvas")
 LAB_PATH = os.getenv("LAB_PATH", "").lstrip("/")
 POLL_SEC = int(os.getenv("POLL_INTERVAL", "20"))
 PUSH_CANVAS = os.getenv("PUSH_CANVAS", "true").lower() == "true"
@@ -109,7 +109,7 @@ def sync_once():
             }
 
         with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(inspect_node, nodes_dict.items()))
+            results = list(pool.map(inspect_node, [(k, v) for k, v in nodes_dict.items() if v.get("template") != "eve-canvas-sync"]))
 
         if PUSH_CANVAS:
             for node in results:
