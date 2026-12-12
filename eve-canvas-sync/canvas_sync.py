@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 LABS_ROOT = os.getenv("LABS_ROOT", "/labs")
+HOST_PROC = os.getenv("HOST_PROC", "/host_proc")
 EVE_HOST = os.getenv("EVE_HOST", "10.0.0.101")
 POD_ID = int(os.getenv("POD_ID", "0"))
 STATE = {"updated": "Never", "lab": "", "nodes": [], "error": None}
@@ -34,6 +35,27 @@ def get_default_lab():
     labs = list_labs()
     return labs[0] if labs else ""
 
+def discover_live_ports():
+    port_map = {}
+    if not os.path.isdir(HOST_PROC):
+        return port_map
+    for pid in os.listdir(HOST_PROC):
+        if not pid.isdigit():
+            continue
+        cmd_file = os.path.join(HOST_PROC, pid, "cmdline")
+        try:
+            raw = open(cmd_file, "rb").read().decode(errors="ignore")
+            args = [a for a in raw.split("\x00") if a]
+            if any("wrapper" in a for a in args) and "-C" in args and "-D" in args:
+                c_port = int(args[args.index("-C") + 1])
+                d_id = int(args[args.index("-D") + 1])
+                t_pod = int(args[args.index("-T") + 1]) if "-T" in args else 0
+                if t_pod == POD_ID:
+                    port_map[d_id] = c_port
+        except Exception:
+            continue
+    return port_map
+
 def parse_console_output(raw):
     clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
     hostname = None
@@ -53,6 +75,8 @@ def parse_console_output(raw):
     return hostname, ifaces
 
 def probe_console(port, timeout=1.5):
+    if not port:
+        return "STOPPED", None, []
     try:
         with socket.create_connection((EVE_HOST, int(port)), timeout=timeout) as s:
             s.settimeout(timeout)
@@ -89,6 +113,7 @@ def sync_lab(lab_rel):
         STATE.update({"error": f"Lab file not found: {lab_rel}", "nodes": []})
         return
     try:
+        live_ports = discover_live_ports()
         tree = ET.parse(full_path)
         raw_nodes = []
         for n in tree.getroot().findall(".//topology/nodes/node"):
@@ -96,11 +121,11 @@ def sync_lab(lab_rel):
             if tpl == "eve-canvas-sync":
                 continue
             nid = int(n.attrib.get("id", "0"))
-            cport = int(n.attrib.get("console_port", str(32768 + (128 * POD_ID) + nid)))
+            cport = live_ports.get(nid, 0)
             raw_nodes.append({"id": nid, "canvas_name": n.attrib.get("name", f"Node-{nid}"), "template": tpl, "port": cport})
         def check_one(item):
             st, hn, ifs = probe_console(item["port"])
-            return {"id": item["id"], "canvas_name": item["canvas_name"], "hostname": hn or item["canvas_name"], "template": item["template"], "port": item["port"], "state": st, "interfaces": ifs}
+            return {"id": item["id"], "canvas_name": item["canvas_name"], "hostname": hn or item["canvas_name"], "template": item["template"], "port": item["port"] or "—", "state": st, "interfaces": ifs}
         with ThreadPoolExecutor(max_workers=8) as pool:
             results = list(pool.map(check_one, raw_nodes))
         results.sort(key=lambda x: x["id"])
