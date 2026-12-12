@@ -15,8 +15,8 @@ import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 EVE_URL = os.getenv("EVE_URL", "https://10.0.0.101").rstrip("/")
-EVE_USER = os.getenv("EVE_USER", "canvas")
-EVE_PASS = os.getenv("EVE_PASS", "canvas")
+EVE_USER = os.getenv("EVE_USER", "admin")
+EVE_PASS = os.getenv("EVE_PASS", "eve")
 LAB_PATH = os.getenv("LAB_PATH", "").lstrip("/")
 POLL_SEC = int(os.getenv("POLL_INTERVAL", "20"))
 PUSH_CANVAS = os.getenv("PUSH_CANVAS", "true").lower() == "true"
@@ -74,7 +74,7 @@ def sync_once():
     sess = requests.Session()
     sess.verify = False
     try:
-        r = sess.post(f"{EVE_URL}/api/auth/login", json={"username": EVE_USER, "password": EVE_PASS, "html5": "-1"}, timeout=5)
+        r = sess.post(f"{EVE_URL}/api/auth/login", json={"username": EVE_USER, "password": EVE_PASS, "html5": "0"}, timeout=5)
         if r.status_code != 200:
             STATE["error"] = f"EVE-NG login failed ({r.status_code})"
             return
