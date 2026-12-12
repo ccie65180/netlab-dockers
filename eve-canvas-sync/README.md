@@ -1,8 +1,8 @@
-# EVE-Canvas-Sync (Zero-API Mode) for EVE-NG Pro
+# EVE-Canvas-Sync (Read-Only Zero-API Mode) for EVE-NG Pro
 
-On-demand topology viewer and atomic canvas overlay (`1 vCPU`, `256 MB RAM`, `1 Ethernet`) that reads `.unl` files and local Telnet console ports directly—making zero HTTP/PHP requests to EVE-NG Pro.
+On-demand live topology viewer (`1 vCPU`, `256 MB RAM`, `1 Ethernet`) that mounts `/opt/unetlab/labs` **read-only (`:ro`)** and probes local Telnet console ports directly—making zero HTTP/PHP requests and zero disk writes to EVE-NG Pro.
 
 ## Features
-- **Zero EVE-NG API Logins:** Never touches Apache/PHP session tables, leaving your `admin` Web UI session completely fast and uninterrupted.
-- **On-Demand Sync & Lab Dropdown:** Auto-discovers your most recently active `.unl` lab under `/labs` and polls console ports only when you click **Sync Now**.
-- **Atomic Canvas Overlay:** Click **Push to Canvas** to write floating HTML status cards directly into `.unl` `<objects>`, or **Clear Canvas** to remove them cleanly.
+- **100% Non-Intrusive & Read-Only:** Never modifies `.unl` files and never calls EVE-NG's Apache/PHP API, keeping lab load times and Web UI logins completely fast.
+- **Auto-Discovered Lab Dropdown & On-Demand Sync:** Automatically selects your most recently modified `.unl` lab and polls node console ports only when you load the page or click **Sync Now**.
+- **Config-Mode Safety Guard:** Skips any router sitting at `Username:`, `Password:`, or `(config)#` prompts.

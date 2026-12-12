@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import fcntl
 import html
 import json
 import os
@@ -14,7 +13,7 @@ from urllib.parse import parse_qs, quote, urlparse
 LABS_ROOT = os.getenv("LABS_ROOT", "/labs")
 EVE_HOST = os.getenv("EVE_HOST", "10.0.0.101")
 POD_ID = int(os.getenv("POD_ID", "0"))
-STATE = {"updated": "Never", "lab": "", "nodes": [], "error": None, "notice": None}
+STATE = {"updated": "Never", "lab": "", "nodes": [], "error": None}
 
 def list_labs():
     found = []
@@ -53,12 +52,12 @@ def parse_console_output(raw):
             ifaces.append({"if": m_linux.group(1), "ip": m_linux.group(3), "status": m_linux.group(2)})
     return hostname, ifaces
 
-def probe_console(port, timeout=1.8):
+def probe_console(port, timeout=1.5):
     try:
         with socket.create_connection((EVE_HOST, int(port)), timeout=timeout) as s:
             s.settimeout(timeout)
             s.sendall(b"\r\n")
-            time.sleep(0.25)
+            time.sleep(0.2)
             banner = s.recv(4096).decode(errors="ignore")
             clean_banner = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", banner).strip()
             last_line = clean_banner.splitlines()[-1].strip() if clean_banner else ""
@@ -66,7 +65,7 @@ def probe_console(port, timeout=1.8):
                 return "RUNNING", None, []
             for cmd in (b"terminal length 0\r\nshow ip interface brief\r\n", b"show ipv4 interface brief\r\n", b"ip -4 -br addr\r\n"):
                 s.sendall(cmd)
-                time.sleep(0.35)
+                time.sleep(0.3)
             out = ""
             while True:
                 try:
@@ -98,10 +97,10 @@ def sync_lab(lab_rel):
                 continue
             nid = int(n.attrib.get("id", "0"))
             cport = int(n.attrib.get("console_port", str(32768 + (128 * POD_ID) + nid)))
-            raw_nodes.append({"id": nid, "canvas_name": n.attrib.get("name", f"Node-{nid}"), "template": tpl, "left": int(n.attrib.get("left", "100")), "top": int(n.attrib.get("top", "100")), "port": cport})
+            raw_nodes.append({"id": nid, "canvas_name": n.attrib.get("name", f"Node-{nid}"), "template": tpl, "port": cport})
         def check_one(item):
             st, hn, ifs = probe_console(item["port"])
-            return {"id": item["id"], "canvas_name": item["canvas_name"], "hostname": hn or item["canvas_name"], "template": item["template"], "port": item["port"], "state": st, "left": item["left"], "top": item["top"], "interfaces": ifs}
+            return {"id": item["id"], "canvas_name": item["canvas_name"], "hostname": hn or item["canvas_name"], "template": item["template"], "port": item["port"], "state": st, "interfaces": ifs}
         with ThreadPoolExecutor(max_workers=8) as pool:
             results = list(pool.map(check_one, raw_nodes))
         results.sort(key=lambda x: x["id"])
@@ -112,42 +111,6 @@ def sync_lab(lab_rel):
 def tag(name, text="", attrs=""):
     a = f" {attrs}" if attrs else ""
     return f"<{name}{a}>{text}</{name}>"
-
-def update_canvas_xml(lab_rel, clear_only=False):
-    full_path = os.path.join(LABS_ROOT, lab_rel)
-    if not os.path.isfile(full_path):
-        STATE["error"] = f"Lab file not found: {lab_rel}"
-        return
-    with open(full_path, "r+", encoding="utf-8") as fh:
-        fcntl.flock(fh, fcntl.LOCK_EX)
-        tree = ET.parse(fh)
-        root = tree.getroot()
-        objects = root.find(".//topology/objects")
-        if objects is None:
-            objects = ET.SubElement(root.find(".//topology"), "objects")
-        for existing in list(objects.findall("text")):
-            if existing.attrib.get("name", "").startswith("sync_"):
-                objects.remove(existing)
-        max_id = max([int(t.attrib.get("id", "0")) for t in objects.findall("text")] +)
-        if not clear_only:
-            for node in STATE["nodes"]:
-                if node["state"] != "RUNNING":
-                    continue
-                max_id += 1
-                lines = [tag("b", html.escape(node["hostname"]))]
-                for i in node["interfaces"][:6]:
-                    c = "#4ade80" if "UP" in i["status"] else "#f87171"
-                    lines.append(f"{tag('span', '●', f'style=\"color:{c}\"')} {html.escape(i['if'])}: {html.escape(i['ip'])}")
-                if len(lines) == 1:
-                    lines.append(tag("span", "No L3 IPs", "style='color:#94a3b8'"))
-                box = tag("div", "<br>".join(lines), "style='background:rgba(15,23,42,0.9);color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:4px 8px;font-family:monospace;font-size:11px;line-height:1.35'")
-                txt = ET.SubElement(objects, "text", {"id": str(max_id), "name": f"sync_{node['id']}", "type": "text", "left": str(node["left"] + 75), "top": str(node["top"])})
-                ET.SubElement(txt, "data").text = box
-        tmp_path = full_path + ".tmp"
-        tree.write(tmp_path, encoding="utf-8", xml_declaration=True)
-        os.replace(tmp_path, full_path)
-        fcntl.flock(fh, fcntl.LOCK_UN)
-    STATE["notice"] = "Canvas badges cleared." if clear_only else "Canvas badges written! Refresh your EVE-NG canvas tab."
 
 class UIHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -160,21 +123,6 @@ class UIHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(STATE, indent=2).encode())
             return
-        if parsed.path == "/push":
-            sync_lab(selected)
-            update_canvas_xml(selected, clear_only=False)
-            self.send_response(302)
-            self.send_header("Location", f"/?lab={quote(selected)}")
-            self.end_headers()
-            return
-        if parsed.path == "/clear":
-            update_canvas_xml(selected, clear_only=True)
-            self.send_response(302)
-            self.send_header("Location", f"/?lab={quote(selected)}")
-            self.end_headers()
-            return
-        if parsed.path == "/sync":
-            STATE["notice"] = None
         sync_lab(selected)
         opts = "".join(tag("option", html.escape(l), f"value='{html.escape(l)}' {'selected' if l == selected else ''}") for l in list_labs())
         rows = []
@@ -182,10 +130,10 @@ class UIHandler(BaseHTTPRequestHandler):
             bc = "#22c55e" if n["state"] == "RUNNING" else "#64748b"
             ifs = "<br>".join(f"{tag('span', '[' + html.escape(i['status']) + ']', f'style=\"color:{\"#4ade80\" if \"UP\" in i[\"status\"] else \"#f87171\"}\"')} {tag('b', html.escape(i['if']))}: {html.escape(i['ip'])}" for i in n["interfaces"]) or "—"
             rows.append(tag("tr", tag("td", html.escape(n["canvas_name"])) + tag("td", tag("b", html.escape(n["hostname"]))) + tag("td", html.escape(n["template"])) + tag("td", str(n["port"])) + tag("td", tag("span", n["state"], f"style='color:{bc};font-weight:bold'")) + tag("td", ifs)))
-        css = "body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:8px;overflow:hidden}th,td{padding:11px 14px;text-align:left;border-bottom:1px solid #334155;vertical-align:top}th{background:#020617;color:#38bdf8}.btn{background:#0284c7;color:#fff;padding:8px 13px;border-radius:6px;text-decoration:none;font-weight:600;margin-left:6px}.b2{background:#0f766e}.b3{background:#475569}select{padding:7px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569}"
+        css = "body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:8px;overflow:hidden}th,td{padding:11px 14px;text-align:left;border-bottom:1px solid #334155;vertical-align:top}th{background:#020617;color:#38bdf8}.btn{background:#0284c7;color:#fff;padding:8px 13px;border-radius:6px;text-decoration:none;font-weight:600;margin-left:6px}select{padding:7px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569}"
         ql = quote(selected)
-        hdr = tag("div", tag("div", tag("h2", "EVE-Canvas-Sync (Zero-API)", "style='margin:0'") + tag("small", f"Updated: {STATE['updated']} | Host: {html.escape(EVE_HOST)}", "style='color:#94a3b8'")) + tag("div", tag("select", opts, "onchange=\"location='/?lab='+encodeURIComponent(this.value)\"") + tag("a", "Sync Now", f"class='btn' href='/sync?lab={ql}'") + tag("a", "Push to Canvas", f"class='btn b2' href='/push?lab={ql}'") + tag("a", "Clear Canvas", f"class='btn b3' href='/clear?lab={ql}'")), "style='display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px'")
-        msg = (tag("div", html.escape(str(STATE["error"])), "style='background:#7f1d1d;padding:10px;border-radius:6px;margin-bottom:12px'") if STATE["error"] else "") + (tag("div", html.escape(str(STATE["notice"])), "style='background:#065f46;padding:10px;border-radius:6px;margin-bottom:12px'") if STATE["notice"] else "")
+        hdr = tag("div", tag("div", tag("h2", "EVE-Canvas-Sync (Read-Only Zero-API)", "style='margin:0'") + tag("small", f"Updated: {STATE['updated']} | Host: {html.escape(EVE_HOST)}", "style='color:#94a3b8'")) + tag("div", tag("select", opts, "onchange=\"location='/?lab='+encodeURIComponent(this.value)\"") + tag("a", "Sync Now", f"class='btn' href='/?lab={ql}'")), "style='display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px'")
+        msg = tag("div", html.escape(str(STATE["error"])), "style='background:#7f1d1d;padding:10px;border-radius:6px;margin-bottom:12px'") if STATE["error"] else ""
         thead = tag("thead", tag("tr", tag("th", "Canvas Node") + tag("th", "Hostname") + tag("th", "Template") + tag("th", "Console") + tag("th", "State") + tag("th", "Interfaces & IP Addressing")))
         tbody = tag("tbody", "".join(rows) or tag("tr", tag("td", "No nodes found in selected .unl file.", "colspan='6'")))
         page = "<!doctype html>" + tag("html", tag("head", "<meta charset='utf-8'>" + tag("title", "EVE-Canvas-Sync") + tag("style", css)) + tag("body", hdr + msg + tag("table", thead + tbody)))

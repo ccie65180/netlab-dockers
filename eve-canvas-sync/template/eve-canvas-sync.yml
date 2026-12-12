@@ -3,7 +3,7 @@ type: docker
 config_script: config_docker.py
 config_apply: exec_always
 name: EVE-Canvas-Sync
-description: Zero-API On-Demand Topology IP/Interface Viewer & Canvas Overlay
+description: Zero-API Read-Only Live Topology IP & Interface Viewer
 device_family: appliance
 cpulimit: 1
 icon: Server-2D-Monitor-S.svg
@@ -12,4 +12,4 @@ ram: 256
 ethernet: 1
 eth_format: eth{0}
 console: telnet
-dock_args: --device /dev/fuse --cap-add=SYS_ADMIN --cap-add=NET_ADMIN -v /opt/unetlab/labs:/labs -it --net=none --shm-size 128M
+dock_args: --device /dev/fuse --cap-add=SYS_ADMIN --cap-add=NET_ADMIN -v /opt/unetlab/labs:/labs:ro -it --net=none --shm-size 128M
