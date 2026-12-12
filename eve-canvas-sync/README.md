@@ -21,13 +21,13 @@ An on-demand, zero-API live topology viewer (`1 vCPU`, `256 MB RAM`, `1 Ethernet
 1. **Add Management Connectivity:** Right-click your lab canvas -> **Network** -> add **Management(Cloud0)**.
 2. **Add the Node:** Right-click the canvas -> **Node** -> select **EVE-Canvas-Sync** -> **Save**.
 3. **Wire & Start:** Connect **EVE-Canvas-Sync (`eth0`)** to **Management(Cloud0)**, then **Start** the node alongside your lab routers/switches.
-4. **Find the Dashboard IP:** Click **EVE-Canvas-Sync** to open its console—its auto-assigned DHCP IP is printed on boot (or check with `ip -4 -o addr show eth0`).
+4. **Find the Dashboard IP:** Click **EVE-Canvas-Sync** to open its console—its auto-assigned DHCP IP is printed on boot (or check with `ip -4 -o addr show eth0`; if your `Cloud0` lacks DHCP, assign a static IP on `eth0`).
 5. **Open the Live Dashboard:** Open `http://<CONTAINER_DHCP_IP>:8080` in your browser:
    - The most recently modified `.unl` lab is selected automatically in the top dropdown.
    - Click **Sync Now** anytime to refresh live hostnames, console ports, `RUNNING`/`STOPPED` states, and `UP`/`DOWN` interface IPv4 addresses.
    - Query `http://<CONTAINER_DHCP_IP>:8080/api/state` for raw JSON output in automation scripts.
 
 ## Optional Environment Variables
-- `EVE_HOST` (default: auto-detected via `/host_proc/net/fib_trie` matching `eth0` subnet) — Override IP address of the EVE-NG Pro host
+- `EVE_HOST` (default: auto-detected via `/host_proc/1/net/fib_trie` matching `eth0` subnet) — Override IP address of the EVE-NG Pro host
 - `POD_ID` (default: `0`) — EVE-NG user Pod ID (`0` for `admin`)
 - `LAB_PATH` (default: auto-detects most recent `.unl`) — Relative path under `/opt/unetlab/labs`
