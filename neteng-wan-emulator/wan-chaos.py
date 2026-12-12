@@ -2,7 +2,6 @@
 import argparse
 import json
 import subprocess
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,28 +35,59 @@ def init_bridges():
                 run(f"ip link set {p} up")
             run(f"ip link set {br} up")
 
+def set_port_tc(port, spec):
+    run(f"tc qdisc del dev {port} root 2>/dev/null || true")
+    if spec and spec != "clear":
+        res = run(f"tc qdisc replace dev {port} root netem {spec}")
+        if res.returncode != 0:
+            return res.stderr.strip()
+    return None
+
 def apply_profile(br, profile, custom_tc=None):
     if br not in BRIDGES:
         return {"error": f"Unknown bridge {br}. Valid: {list(BRIDGES.keys())}"}
-    p1, p2 = BRIDGES[br]
     spec = custom_tc if custom_tc else PROFILES.get(profile)
     if not spec:
         return {"error": f"Unknown profile {profile}. Valid: {list(PROFILES.keys())}"}
-    for p in (p1, p2):
-        run(f"tc qdisc del dev {p} root 2>/dev/null || true")
-        if spec != "clear":
-            res = run(f"tc qdisc replace dev {p} root netem {spec}")
-            if res.returncode != 0:
-                return {"error": res.stderr.strip()}
-    return {"status": "ok", "bridge": br, "profile": profile or "custom", "tc": spec}
+    for p in BRIDGES[br]:
+        err = set_port_tc(p, spec)
+        if err:
+            return {"error": err}
+    return {"status": "ok", "bridge": br, "mode": "symmetric", "profile": profile or "custom", "tc": spec}
 
-def blackhole_timer(br, seconds):
-    apply_profile(br, "blackhole")
+def apply_asymmetric(br, fwd_spec, rev_spec):
+    if br not in BRIDGES:
+        return {"error": f"Unknown bridge {br}. Valid: {list(BRIDGES.keys())}"}
+    p1, p2 = BRIDGES[br]
+    fwd_tc = PROFILES.get(fwd_spec, fwd_spec)
+    rev_tc = PROFILES.get(rev_spec, rev_spec)
+    err_fwd = set_port_tc(p2, fwd_tc)
+    if err_fwd:
+        return {"error": f"Forward ({p1}->{p2}) failed: {err_fwd}"}
+    err_rev = set_port_tc(p1, rev_tc)
+    if err_rev:
+        return {"error": f"Reverse ({p2}->{p1}) failed: {err_rev}"}
+    return {
+        "status": "ok",
+        "bridge": br,
+        "mode": "asymmetric",
+        "forward": {"path": f"{p1}->{p2}", "tc": fwd_tc},
+        "reverse": {"path": f"{p2}->{p1}", "tc": rev_tc},
+    }
+
+def blackhole_timer(br, seconds, direction="both"):
+    p1, p2 = BRIDGES[br]
+    if direction == "fwd":
+        set_port_tc(p2, "loss 100%")
+    elif direction == "rev":
+        set_port_tc(p1, "loss 100%")
+    else:
+        apply_profile(br, "blackhole")
     def restore():
         time.sleep(seconds)
         apply_profile(br, "clean")
     threading.Thread(target=restore, daemon=True).start()
-    return {"status": "ok", "bridge": br, "action": "blackhole", "duration_sec": seconds}
+    return {"status": "ok", "bridge": br, "action": "blackhole", "direction": direction, "duration_sec": seconds}
 
 def flap_worker(br, interval, count):
     p1, p2 = BRIDGES[br]
@@ -75,7 +105,11 @@ def get_status():
     for br, (p1, p2) in BRIDGES.items():
         q1 = run(f"tc qdisc show dev {p1}").stdout.strip()
         q2 = run(f"tc qdisc show dev {p2}").stdout.strip()
-        out[br] = {"ports": [p1, p2], "qdisc": {p1: q1, p2: q2}}
+        out[br] = {
+            "ports": [p1, p2],
+            "forward_egress": {f"{p1}->{p2}": q2},
+            "reverse_egress": {f"{p2}->{p1}": q1},
+        }
     return out
 
 class ChaosHandler(BaseHTTPRequestHandler):
@@ -91,7 +125,7 @@ class ChaosHandler(BaseHTTPRequestHandler):
         elif self.path == "/profiles":
             self._send(200, PROFILES)
         else:
-            self._send(404, {"error": "Endpoints: GET /status, GET /profiles, POST /apply, POST /blackhole, POST /flap"})
+            self._send(404, {"error": "Endpoints: GET /status, GET /profiles, POST /apply, POST /asymmetric, POST /blackhole, POST /flap"})
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -100,8 +134,11 @@ class ChaosHandler(BaseHTTPRequestHandler):
         if self.path == "/apply":
             res = apply_profile(br, body.get("profile", "clean"), body.get("tc"))
             self._send(200 if "status" in res else 400, res)
+        elif self.path == "/asymmetric":
+            res = apply_asymmetric(br, body.get("fwd", "clean"), body.get("rev", "clean"))
+            self._send(200 if "status" in res else 400, res)
         elif self.path == "/blackhole":
-            res = blackhole_timer(br, float(body.get("seconds", 5)))
+            res = blackhole_timer(br, float(body.get("seconds", 5)), body.get("direction", "both"))
             self._send(200, res)
         elif self.path == "/flap":
             res = flap_worker(br, float(body.get("interval", 2)), int(body.get("cycles", 5)))
@@ -123,9 +160,14 @@ if __name__ == "__main__":
     p_tc = sub.add_parser("tc")
     p_tc.add_argument("bridge", choices=["br0", "br1"])
     p_tc.add_argument("spec")
+    p_asym = sub.add_parser("asym")
+    p_asym.add_argument("bridge", choices=["br0", "br1"])
+    p_asym.add_argument("--fwd", default="clean", help="Forward path (eth0->eth1 or eth2->eth3) profile or tc spec")
+    p_asym.add_argument("--rev", default="clean", help="Reverse path (eth1->eth0 or eth3->eth2) profile or tc spec")
     p_bh = sub.add_parser("blackhole")
     p_bh.add_argument("bridge", choices=["br0", "br1"])
     p_bh.add_argument("seconds", type=float)
+    p_bh.add_argument("--dir", choices=["both", "fwd", "rev"], default="both")
     p_fl = sub.add_parser("flap")
     p_fl.add_argument("bridge", choices=["br0", "br1"])
     p_fl.add_argument("interval", type=float)
@@ -143,9 +185,11 @@ if __name__ == "__main__":
         print(json.dumps(apply_profile(args.bridge, args.profile), indent=2))
     elif args.cmd == "tc":
         print(json.dumps(apply_profile(args.bridge, None, args.spec), indent=2))
+    elif args.cmd == "asym":
+        print(json.dumps(apply_asymmetric(args.bridge, args.fwd, args.rev), indent=2))
     elif args.cmd == "blackhole":
-        blackhole_timer(args.bridge, args.seconds)
-        print(f"Blackhole active on {args.bridge} for {args.seconds}s...")
+        blackhole_timer(args.bridge, args.seconds, args.dir)
+        print(f"Blackhole ({args.dir}) active on {args.bridge} for {args.seconds}s...")
         time.sleep(args.seconds + 0.2)
         print("Link restored.")
     elif args.cmd == "flap":
