@@ -12,7 +12,34 @@ from urllib.parse import parse_qs, quote, urlparse
 
 LABS_ROOT = os.getenv("LABS_ROOT", "/labs")
 HOST_PROC = os.getenv("HOST_PROC", "/host_proc")
-EVE_HOST = os.getenv("EVE_HOST", "10.0.0.101")
+def detect_eve_host():
+    env_host = os.getenv("EVE_HOST", "").strip()
+    if env_host:
+        return env_host
+    my_prefix = ""
+    try:
+        out = os.popen("ip -4 -o addr show eth0").read().strip()
+        if out:
+            my_prefix = out.split()[3].split("/")[0].rsplit(".", 1)[0] + "."
+    except Exception:
+        pass
+    local_ips = []
+    trie_path = os.path.join(HOST_PROC, "net/fib_trie")
+    try:
+        lines = open(trie_path).readlines()
+        for idx, line in enumerate(lines):
+            if "/32 host LOCAL" in line and idx > 0:
+                ip = lines[idx - 1].strip().replace("|-- ", "")
+                if not ip.startswith("127.") and ip not in local_ips:
+                    local_ips.append(ip)
+    except Exception:
+        pass
+    for ip in local_ips:
+        if my_prefix and ip.startswith(my_prefix):
+            return ip
+    return local_ips[0] if local_ips else "127.0.0.1"
+
+EVE_HOST = detect_eve_host()
 POD_ID = int(os.getenv("POD_ID", "0"))
 STATE = {"updated": "Never", "lab": "", "nodes": [], "error": None}
 

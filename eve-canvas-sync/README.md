@@ -28,6 +28,6 @@ An on-demand, zero-API live topology viewer (`1 vCPU`, `256 MB RAM`, `1 Ethernet
    - Query `http://<CONTAINER_DHCP_IP>:8080/api/state` for raw JSON output in automation scripts.
 
 ## Optional Environment Variables
-- `EVE_HOST` (default: `10.0.0.101`) — IP address of the EVE-NG Pro host hosting the wrapper console ports
+- `EVE_HOST` (default: auto-detected via `/host_proc/net/fib_trie` matching `eth0` subnet) — Override IP address of the EVE-NG Pro host
 - `POD_ID` (default: `0`) — EVE-NG user Pod ID (`0` for `admin`)
 - `LAB_PATH` (default: auto-detects most recent `.unl`) — Relative path under `/opt/unetlab/labs`
