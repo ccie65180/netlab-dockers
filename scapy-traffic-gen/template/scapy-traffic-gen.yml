@@ -1,0 +1,15 @@
+---
+type: docker
+config_script: config_docker.py
+config_apply: exec_always
+name: Scapy-Traffic-Gen
+description: Custom Scapy Packet Crafter & Traffic Generator
+device_family: appliance
+cpulimit: 1
+icon: Misc-2D-Network-Analyzer-S.svg
+cpu: 1
+ram: 1024
+ethernet: 4
+eth_format: eth{0}
+console: telnet
+dock_args: --device /dev/fuse --cap-add=SYS_ADMIN --cap-add=NET_ADMIN -it --net=none --shm-size 512M

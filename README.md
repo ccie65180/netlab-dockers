@@ -8,3 +8,5 @@ Custom Docker recipes and EVE-NG Pro templates for network engineering labs.
 
 ## Licensing
 Recipes and scripts are under the MIT License; base images follow upstream licenses.
+
+- **Scapy-Traffic-Gen:** Python/Scapy packet crafter and traffic generator ([./scapy-traffic-gen](./scapy-traffic-gen))
