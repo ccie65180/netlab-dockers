@@ -1,13 +1,9 @@
-# NetLab Dockers (`netlab-dockers`)
+# NetLab Dockers
 
-Custom Docker builds, `Dockerfile` recipes, and EVE-NG Pro templates built for network engineers and lab builders.
+Custom Docker recipes and EVE-NG Pro templates for network engineering labs.
 
-## Available Containers
+- **Ostinato + FRR:** Packet crafter GUI and FRRouting suite ([`./ostinato-frr`](./ostinato-frr))
+- **NetEng-Toolbox:** Diagnostics, packet tools, and automation CLI ([`./neteng-toolbox`](./neteng-toolbox))
 
-| Node | Description | Path |
-| :--- | :--- | :--- |
-| **Ostinato + FRR** | Ostinato Packet Crafter (RDP GUI) + full FRRouting suite (`BGP`, `OSPF`, `IS-IS`, `LDP`, `BFD`) with direct `vtysh` SSH | [`./ostinato-frr`](./ostinato-frr) |
-
-## Licensing & Disclaimer
-- Helper scripts, templates, and `Dockerfile` recipes in this repository are licensed under the MIT License for educational and lab use.
-- Base images and packages installed during build remain subject to their respective upstream open-source licenses (e.g., FRRouting GPLv2, EVE-NG BSD-3-Clause).
+## Licensing
+Recipes and scripts are under the MIT License; base images follow upstream licenses.
