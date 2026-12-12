@@ -10,3 +10,5 @@ Custom Docker recipes and EVE-NG Pro templates for network engineering labs.
 
 ## Licensing
 Recipes and scripts are under the MIT License; base images follow upstream licenses.
+
+- **EVE-Canvas-Sync:** Zero-wiring live hostname, interface status, and IP canvas overlay + Web UI ([](./eve-canvas-sync))
