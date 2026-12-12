@@ -1,0 +1,16 @@
+# Adapted from EVE-NG Docker template (Copyright (c) 2025, Alain Degreffe, BSD-3-Clause)
+---
+type: docker
+config_script: config_docker.py
+config_apply: exec_always
+name: Ostinato-FRR
+description: Ostinato Packet Crafter + FRRouting
+device_family: appliance
+cpulimit: 1
+icon: Misc-2D-Network-Analyzer-S.svg
+cpu: 1
+ram: 2048
+ethernet: 4
+eth_format: eth{0}
+console: rdp
+dock_args: --device /dev/fuse --cap-add=SYS_ADMIN --cap-add=NET_ADMIN -it --net=none --shm-size 1G
